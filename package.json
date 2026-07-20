@@ -1,0 +1,89 @@
+{
+  "name": "vscode-copilot-kimi-plugin",
+  "displayName": "Kimi for Copilot Chat",
+  "description": "将 Copilot Chat 的底层模型替换为 Kimi API，保留 Copilot 的工具能力和交互体验",
+  "version": "0.0.1",
+  "publisher": "your-publisher-name",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/binhanchen25-arch/vscode-copilot-kimi-plugin.git"
+  },
+  "engines": {
+    "vscode": "^1.125.0"
+  },
+  "categories": [
+    "Chat",
+    "AI",
+    "Other"
+  ],
+  "keywords": [
+    "kimi",
+    "copilot",
+    "ai",
+    "chat",
+    "moonshot"
+  ],
+  "enabledApiProposals": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languageModelChatProviders": [
+      {
+        "vendor": "kimi",
+        "displayName": "Kimi (月之暗面)"
+      }
+    ],
+    "commands": [
+      {
+        "command": "copilot-kimi.setApiKey",
+        "title": "Kimi: 设置 API Key"
+      },
+      {
+        "command": "copilot-kimi.clearApiKey",
+        "title": "Kimi: 清除 API Key"
+      }
+    ],
+    "configuration": {
+      "title": "Kimi",
+      "properties": {
+        "copilotKimi.apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "Kimi API Key（从 platform.moonshot.cn 获取）"
+        },
+        "copilotKimi.baseUrl": {
+          "type": "string",
+          "default": "https://api.moonshot.cn/v1",
+          "description": "Kimi API 基础地址"
+        },
+        "copilotKimi.temperature": {
+          "type": "number",
+          "default": 0.3,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "生成温度 (0=确定, 1=创意)"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src --ext ts",
+    "package": "vsce package",
+    "publish": "vsce publish"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.125.0",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "@vscode/vsce": "^3.9.2",
+    "eslint": "^8.50.0",
+    "typescript": "^5.3.0"
+  }
+}
