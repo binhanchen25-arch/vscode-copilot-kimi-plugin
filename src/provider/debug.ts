@@ -7,6 +7,7 @@ import { safeStringifyPretty } from '../json';
 import { logger } from '../logger';
 import type { KimiRequest } from '../types';
 import { extractMessageText } from './convert';
+import type { RequestKind } from './routing';
 
 let dumpCounter = 0;
 
@@ -16,6 +17,7 @@ export interface DumpProviderInputOptions {
 	modelInfo: vscode.LanguageModelChatInformation;
 	messages: readonly vscode.LanguageModelChatRequestMessage[];
 	requestOptions: vscode.ProvideLanguageModelChatResponseOptions;
+	requestKind?: RequestKind;
 }
 
 export interface DumpKimiRequestOptions {
@@ -25,6 +27,7 @@ export interface DumpKimiRequestOptions {
 	inputMessages: readonly vscode.LanguageModelChatRequestMessage[];
 	resolvedMessages: readonly vscode.LanguageModelChatRequestMessage[];
 	visionStats?: unknown;
+	requestKind?: RequestKind;
 }
 
 export async function ensureRequestDumpRoot(globalStorageUri: vscode.Uri): Promise<vscode.Uri> {
@@ -42,7 +45,7 @@ export function dumpProviderInput(options: DumpProviderInputOptions): void {
 	const messageChars = countVscodeMessageChars(options.messages);
 	const toolCount = options.requestOptions.tools?.length ?? 0;
 	logger.info(
-		`provider-input model=${options.modelInfo.id} messages=${options.messages.length} tools=${toolCount} chars=${messageChars}`,
+		`provider-input kind=${options.requestKind ?? 'unknown'} model=${options.modelInfo.id} messages=${options.messages.length} tools=${toolCount} chars=${messageChars}`,
 	);
 
 	if (mode !== 'verbose') {
@@ -51,6 +54,7 @@ export function dumpProviderInput(options: DumpProviderInputOptions): void {
 
 	void writeDump(options.globalStorageUri, options.segmentId, 'provider-input', {
 		model: options.modelInfo.id,
+		requestKind: options.requestKind,
 		messageCount: options.messages.length,
 		toolCount,
 		messages: options.messages.map((message) => ({
@@ -74,7 +78,7 @@ export function dumpKimiRequest(request: KimiRequest, options: DumpKimiRequestOp
 	}
 
 	logger.info(
-		`kimi-request model=${options.modelInfo.id} apiModel=${request.model} messages=${request.messages.length} tools=${request.tools?.length ?? 0}`,
+		`kimi-request kind=${options.requestKind ?? 'unknown'} model=${options.modelInfo.id} apiModel=${request.model} messages=${request.messages.length} tools=${request.tools?.length ?? 0}`,
 	);
 
 	if (mode !== 'verbose') {
@@ -83,6 +87,7 @@ export function dumpKimiRequest(request: KimiRequest, options: DumpKimiRequestOp
 
 	void writeDump(options.globalStorageUri, options.segmentId, 'kimi-request', {
 		model: options.modelInfo.id,
+		requestKind: options.requestKind,
 		apiRequest: request,
 		inputMessageCount: options.inputMessages.length,
 		resolvedMessageCount: options.resolvedMessages.length,

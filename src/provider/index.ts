@@ -5,6 +5,7 @@ import { logger } from '../logger';
 import { dumpProviderInput } from './debug';
 import { toChatInfo } from './models';
 import { prepareChatRequest } from './request';
+import { classifyProviderRequest, getRequestPolicy } from './routing';
 import { resolveConversationSegment } from './segment';
 import { streamChatCompletion } from './stream';
 import { estimateTokenCount } from './tokens';
@@ -54,13 +55,21 @@ export class KimiChatProvider implements vscode.LanguageModelChatProvider {
 		token: vscode.CancellationToken,
 	): Promise<void> {
 		const segment = resolveConversationSegment(messages);
-		dumpProviderInput({
-			globalStorageUri: this.context.globalStorageUri,
-			segmentId: segment.segmentId,
-			modelInfo,
+		const requestKind = classifyProviderRequest({
 			messages,
-			requestOptions: options,
+			tools: options.tools,
 		});
+		const policy = getRequestPolicy(requestKind);
+		if (policy.debugDump) {
+			dumpProviderInput({
+				globalStorageUri: this.context.globalStorageUri,
+				segmentId: segment.segmentId,
+				modelInfo,
+				messages,
+				requestOptions: options,
+				requestKind,
+			});
+		}
 
 		try {
 			const prepared = await prepareChatRequest({
@@ -71,6 +80,8 @@ export class KimiChatProvider implements vscode.LanguageModelChatProvider {
 				options,
 				token,
 				segmentId: segment.segmentId,
+				requestKind,
+				policy,
 				getVisionDescriber: () => this.vision.get(),
 			});
 			await streamChatCompletion({

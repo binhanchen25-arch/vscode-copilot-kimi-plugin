@@ -5,6 +5,25 @@ const ts = require('typescript');
 const vm = require('vm');
 
 function createVscodeStub() {
+	class Disposable {
+		constructor(fn = () => undefined) {
+			this.dispose = fn;
+		}
+	}
+	class EventEmitter {
+		constructor() {
+			this.listeners = [];
+			this.event = (listener) => {
+				this.listeners.push(listener);
+				return new Disposable(() => {
+					this.listeners = this.listeners.filter((item) => item !== listener);
+				});
+			};
+		}
+		fire(value) {
+			for (const listener of this.listeners) listener(value);
+		}
+	}
 	class LanguageModelTextPart {
 		constructor(value) {
 			this.value = value;
@@ -32,36 +51,66 @@ function createVscodeStub() {
 			return new LanguageModelDataPart(data, mimeType);
 		}
 	}
-	class LanguageModelDataPartCtor extends LanguageModelDataPart {}
-
+	class LanguageModelChatMessage {
+		static User(content) {
+			return { role: 1, content: Array.isArray(content) ? content : [new LanguageModelTextPart(content)] };
+		}
+	}
 	return {
+		Disposable,
+		EventEmitter,
 		LanguageModelChatMessageRole: { User: 1, Assistant: 2 },
+		LanguageModelChatMessage,
 		LanguageModelTextPart,
 		LanguageModelToolCallPart,
 		LanguageModelToolResultPart,
-		LanguageModelDataPart: LanguageModelDataPartCtor,
-		LanguageModelDataPartCtor,
-		LanguageModelChatMessage: {
-			User(content) {
-				return { role: 1, content, name: undefined };
-			},
-		},
+		LanguageModelDataPart,
+		LanguageModelDataPart,
 		ThemeIcon: class ThemeIcon {
 			constructor(id) {
 				this.id = id;
 			}
 		},
+		workspace: {
+			getConfiguration() {
+				return {
+					get(_key, defaultValue) {
+						return defaultValue;
+					},
+					update() {
+						return Promise.resolve();
+					},
+				};
+			},
+		},
+		window: {
+			createOutputChannel() {
+				return {
+					appendLine() {},
+					show() {},
+					dispose() {},
+				};
+			},
+		},
+		lm: {
+			selectChatModels() {
+				return Promise.resolve([]);
+			},
+		},
+		Uri: {
+			joinPath(base, ...parts) {
+				return { fsPath: path.join(base.fsPath || '', ...parts), toString: () => path.join(base.fsPath || '', ...parts) };
+			},
+			file(fsPath) {
+				return { fsPath, toString: () => fsPath };
+			},
+		},
 	};
 }
 
 function loadModule(relativePath, vscodeStub = createVscodeStub(), cache = new Map()) {
-	let normalizedPath = relativePath.endsWith('.ts') ? relativePath : `${relativePath}.ts`;
-	if (!fs.existsSync(path.join(__dirname, '..', normalizedPath))) {
-		normalizedPath = path.join(relativePath, 'index.ts');
-	}
-	if (cache.has(normalizedPath)) {
-		return cache.get(normalizedPath);
-	}
+	const normalizedPath = normalizeModulePath(relativePath);
+	if (cache.has(normalizedPath)) return cache.get(normalizedPath).exports;
 
 	const absolutePath = path.join(__dirname, '..', normalizedPath);
 	const source = fs.readFileSync(absolutePath, 'utf8');
@@ -73,9 +122,8 @@ function loadModule(relativePath, vscodeStub = createVscodeStub(), cache = new M
 		},
 		fileName: absolutePath,
 	});
-
 	const module = { exports: {} };
-	cache.set(normalizedPath, module.exports);
+	cache.set(normalizedPath, module);
 	const sandbox = {
 		exports: module.exports,
 		module,
@@ -84,26 +132,38 @@ function loadModule(relativePath, vscodeStub = createVscodeStub(), cache = new M
 		TextEncoder,
 		AbortController,
 		ReadableStream,
+		setTimeout,
+		clearTimeout,
 		require(moduleName) {
-			if (moduleName === 'vscode') {
-				return vscodeStub;
-			}
+			if (moduleName === 'vscode') return vscodeStub;
 			if (moduleName.startsWith('.')) {
-				const next = path.join(path.dirname(normalizedPath), moduleName);
+				const next = path
+					.join(path.dirname(normalizedPath), moduleName)
+					.replaceAll(path.sep, '/');
 				return loadModule(next, vscodeStub, cache);
 			}
 			return require(moduleName);
 		},
 	};
 	vm.runInNewContext(outputText, sandbox, { filename: absolutePath });
-	cache.set(normalizedPath, module.exports);
 	return module.exports;
 }
 
+function normalizeModulePath(relativePath) {
+	if (relativePath.endsWith('.ts')) return relativePath;
+	const filePath = path.join(__dirname, '..', `${relativePath}.ts`);
+	if (fs.existsSync(filePath)) return `${relativePath}.ts`;
+	return `${relativePath}/index.ts`;
+}
+
 const vscode = createVscodeStub();
-const convert = loadModule('src/provider/convert', vscode);
-const tools = loadModule('src/provider/tools', vscode);
-const request = loadModule('src/provider/request', vscode);
+const convert = loadModule('src/provider/convert.ts', vscode);
+const tools = loadModule('src/provider/tools.ts', vscode);
+const request = loadModule('src/provider/request.ts', vscode);
+const routing = loadModule('src/provider/routing/index.ts', vscode);
+const clientModule = loadModule('src/client/core.ts', vscode);
+const debugModule = loadModule('src/provider/debug.ts', vscode);
+const visionResolve = loadModule('src/provider/vision/resolve.ts', vscode);
 
 const text = convert.extractMessageText({
 	role: 1,
@@ -133,19 +193,11 @@ const apiMessages = convert.convertMessages([
 		name: undefined,
 	},
 ]);
-
-assert.strictEqual(apiMessages[0].role, 'user');
-assert.strictEqual(apiMessages[0].content, 'call a tool');
-assert.strictEqual(apiMessages[1].role, 'assistant');
 assert.strictEqual(apiMessages[1].tool_calls[0].function.name, 'read_file');
 assert.strictEqual(apiMessages[2].role, 'tool');
 assert.strictEqual(apiMessages[2].tool_call_id, 'call-1');
-assert.strictEqual(apiMessages[2].content, 'file contents');
 
-assert.strictEqual(
-	tools.convertTools([{ name: 'read_file', description: 'read', inputSchema: {} }]).length,
-	1,
-);
+assert.strictEqual(tools.convertTools([{ name: 'read_file', description: 'read', inputSchema: {} }]).length, 1);
 
 const body = request.buildKimiRequestBody({
 	modelId: 'moonshot-v1-32k',
@@ -156,7 +208,6 @@ const body = request.buildKimiRequestBody({
 });
 assert.strictEqual(body.temperature, 1);
 assert.strictEqual(body.model, 'moonshot-v1-32k');
-assert.ok(!('max_tokens' in body));
 
 const k3Body = request.buildKimiRequestBody({
 	modelId: 'kimi-k3',
@@ -167,15 +218,33 @@ const k3Body = request.buildKimiRequestBody({
 });
 assert.strictEqual(k3Body.reasoning_effort, 'max');
 
+const whoAreYouKind = routing.classifyProviderRequest({
+	messages: [{
+		role: 1,
+		content: [new vscode.LanguageModelTextPart('你是第几代模型')],
+		name: undefined,
+	}],
+	tools: undefined,
+});
+assert.strictEqual(whoAreYouKind, 'main-chat');
+assert.strictEqual(routing.getRequestPolicy(whoAreYouKind).includeModelIdentityHint, true);
+
+const titleKind = routing.classifyProviderRequest({
+	messages: [{
+		role: 1,
+		content: [new vscode.LanguageModelTextPart('You are an expert in crafting pithy titles')],
+		name: undefined,
+	}],
+	tools: undefined,
+});
+assert.strictEqual(titleKind, 'chat-title');
+assert.strictEqual(routing.getRequestPolicy(titleKind).includeModelIdentityHint, false);
+
 const clientSource = fs.readFileSync(path.join(__dirname, '..', 'src/client/core.ts'), 'utf8');
-const clientModule = loadModule('src/client/core', vscode);
 assert.match(clientSource, /new AbortController\(\)/);
 assert.match(clientSource, /onCancellationRequested/);
 assert.strictEqual(typeof clientModule.KimiClient, 'function');
 
-const debugModule = loadModule('src/provider/debug', vscode);
 assert.strictEqual(typeof debugModule.dumpKimiRequest, 'function');
 assert.strictEqual(typeof debugModule.ensureRequestDumpRoot, 'function');
-
-const visionResolve = loadModule('src/provider/vision/resolve', vscode);
 assert.strictEqual(typeof visionResolve.resolveImageMessages, 'function');

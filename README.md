@@ -10,6 +10,7 @@
 -   **多模型支持**：8K / 32K / 128K 上下文三档可选
 -   **BYOK**：自带 API Key，密钥优先存储在 VS Code SecretStorage
 -   **视觉代理**：图片附件可先由 VS Code 视觉模型描述，再转为文本发给 Kimi
+-   **请求分类**：区分主聊天、Agent、标题生成、进度文案、终端通知等 Copilot 辅助请求
 -   **请求诊断**：可开启 debug dump 查看最终发送给 Kimi API 的 JSON
 
 ## 📦 安装
@@ -61,9 +62,9 @@ npm run compile
 ┌─────────────────────────┐
 │  ○ GPT-4o              │
 │  ○ Claude 3.5 Sonnet   │
-│  ○ Kimi 8K    ← 选这个 │
-│  ○ Kimi 32K            │
-│  ○ Kimi 128K           │
+│  ○ Kimi K3             │
+│  ○ Kimi K2.7 Code      │
+│  ○ Moonshot v1 32K     │
 └─────────────────────────┘
 ```
 
@@ -78,6 +79,8 @@ npm run compile
 -   帮你写代码、改 bug、重构
 
 > 💡 **提示**：所有 Copilot 的 Agent 工具（`#file`、`@workspace`、`/fix`、`/explain` 等）都能正常使用，它们会被自动转发给 Kimi API。
+
+插件会对 Copilot 的内部请求做分类处理。普通主聊天和 Agent 请求会保留工具/视觉能力，并在用户询问模型名称或版本时注入当前 `modelInfo.id` 的窄提示；标题生成、进度文案、设置解析等后台辅助请求不会注入身份提示，避免污染 Copilot 内部流程。
 
 ## ⚙️ 配置选项
 
@@ -103,12 +106,13 @@ npm run compile
 
 | 模型 | 上下文 | 说明 |
 |------|--------|------|
-| **Kimi (最新)** | 128K | 始终指向最新模型 `kimi-latest` |
-| **Kimi K2 Preview** | 128K | K2 预览版，推理能力更强 |
-| **Kimi K2 Instruct** | 128K | K2 指令版，代码任务优化 |
-| **Kimi 经典 8K** | 8K | 轻量、速度快、成本低 |
-| **Kimi 经典 32K** | 32K | 中等上下文 |
-| **Kimi 经典 128K** | 128K | 长文档、大项目分析 |
+| **Kimi K3** | 128K | K3，插件对该模型发送 `reasoning_effort=max` |
+| **Kimi K2.7 Code** | 128K | 代码任务模型 |
+| **Kimi K2.7 Code (高速)** | 128K | 高速代码任务模型 |
+| **Kimi K2.6** | 128K | K2.6 通用模型 |
+| **Moonshot v1 8K** | 8K | 经典 v1 小上下文模型 |
+| **Moonshot v1 32K** | 32K | 经典 v1 中上下文模型 |
+| **Moonshot v1 128K** | 128K | 经典 v1 长上下文模型 |
 
 ## 💰 费用
 
