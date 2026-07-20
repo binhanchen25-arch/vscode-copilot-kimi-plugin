@@ -8,7 +8,9 @@
 -   **保留全部工具**：Copilot 的 Agent 工具（文件操作、终端、搜索、代码补全等）全部可用
 -   **流式输出**：实时 SSE 流式响应，打字机效果
 -   **多模型支持**：8K / 32K / 128K 上下文三档可选
--   **BYOK**：自带 API Key，数据直连 Kimi 服务器，不经过中间层
+-   **BYOK**：自带 API Key，密钥优先存储在 VS Code SecretStorage
+-   **视觉代理**：图片附件可先由 VS Code 视觉模型描述，再转为文本发给 Kimi
+-   **请求诊断**：可开启 debug dump 查看最终发送给 Kimi API 的 JSON
 
 ## 📦 安装
 
@@ -40,8 +42,10 @@ npm run compile
 | 方式 | 操作 |
 |------|------|
 | **命令面板** | `Cmd+Shift+P` → 搜索 `Kimi: 设置 API Key` |
-| **设置页面** | `Cmd+,` → 搜索 `copilotKimi.apiKey` |
-| **settings.json** | 添加 `"copilotKimi.apiKey": "sk-xxx..."` |
+| **设置页面** | `Cmd+,` → 搜索 `copilotKimi.apiKey`（仅作为 fallback） |
+| **settings.json** | 添加 `"copilotKimi.apiKey": "sk-xxx..."`（不推荐，可能明文落盘） |
+
+> 推荐使用命令面板设置 API Key。插件会保存到 VS Code SecretStorage；旧的 `settings.json` 配置仍会作为兼容 fallback 读取。
 
 ## 🚀 使用方式
 
@@ -82,6 +86,18 @@ npm run compile
 | `copilotKimi.apiKey` | - | Kimi API Key |
 | `copilotKimi.baseUrl` | `https://api.moonshot.cn/v1` | API 地址（支持代理） |
 | `copilotKimi.temperature` | `1` | 生成温度固定为 1（当前 Kimi/Moonshot 模型要求） |
+| `copilotKimi.maxTokens` | `0` | 最大输出 token 数，0 表示使用 API 默认值 |
+| `copilotKimi.modelIdOverrides` | `{}` | 将 VS Code 模型 ID 映射到实际 API 模型 ID |
+| `copilotKimi.visionModel` | - | 用于图片描述的 VS Code 视觉模型，留空则自动选择 |
+| `copilotKimi.visionPrompt` | 内置提示词 | 视觉代理描述图片附件时使用 |
+| `copilotKimi.debugMode` | `minimal` | `metadata` 输出概要日志，`verbose` 写完整请求 dump |
+
+## 🧰 调试与视觉
+
+-   运行 `Kimi: 显示日志` 查看扩展输出。
+-   将 `copilotKimi.debugMode` 设为 `verbose` 后，可运行 `Kimi: 打开请求 Dump 目录` 查看 provider 输入和最终 Kimi 请求 JSON。
+-   图片附件不会直接发送给 Kimi；插件会调用本机可用的 VS Code 视觉模型生成描述，再把描述文本放入 Kimi 请求。
+-   如果没有可用视觉模型，插件会插入明确的图片不可解析标记，避免静默丢图。
 
 ## 🤖 可用模型
 

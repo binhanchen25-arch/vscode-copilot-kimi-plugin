@@ -22,9 +22,22 @@
         "format": ["PascalCase"]
       },
       {
+        "selector": "typeLike",
+        "format": ["PascalCase"]
+      },
+      {
         "selector": "function",
         "format": ["camelCase"],
         "leadingUnderscore": "allow"
+      },
+      {
+        "selector": "parameter",
+        "format": ["camelCase"],
+        "leadingUnderscore": "allow"
+      },
+      {
+        "selector": ["objectLiteralProperty", "typeProperty"],
+        "format": null
       }
     ],
     "curly": "warn",

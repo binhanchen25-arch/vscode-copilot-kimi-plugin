@@ -44,6 +44,22 @@
       {
         "command": "copilot-kimi.clearApiKey",
         "title": "Kimi: 清除 API Key"
+      },
+      {
+        "command": "copilot-kimi.setVisionModel",
+        "title": "Kimi: 配置视觉代理模型"
+      },
+      {
+        "command": "copilot-kimi.openSettings",
+        "title": "Kimi: 打开设置"
+      },
+      {
+        "command": "copilot-kimi.showLogs",
+        "title": "Kimi: 显示日志"
+      },
+      {
+        "command": "copilot-kimi.openRequestDumpsFolder",
+        "title": "Kimi: 打开请求 Dump 目录"
       }
     ],
     "configuration": {
@@ -65,6 +81,38 @@
           "minimum": 1,
           "maximum": 1,
           "description": "生成温度固定为 1（当前 Kimi/Moonshot 模型要求）"
+        },
+        "copilotKimi.maxTokens": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "description": "最大输出 token 数，0 表示使用 API 默认值"
+        },
+        "copilotKimi.modelIdOverrides": {
+          "type": "object",
+          "default": {},
+          "description": "将 VS Code 模型 ID 映射到实际 API 模型 ID，适用于代理或兼容端点"
+        },
+        "copilotKimi.visionModel": {
+          "type": "string",
+          "default": "",
+          "description": "用于图片描述的 VS Code 视觉模型，格式建议为 vendor/modelId；留空则自动选择"
+        },
+        "copilotKimi.visionPrompt": {
+          "type": "string",
+          "editPresentation": "multilineText",
+          "default": "Describe all image attachments in this message.\n\nReturn one concise factual description suitable for inserting into a text-only chat prompt.\n\nInclude visible text, objects, UI elements, people, and relevant context. Do not invent details.",
+          "description": "视觉代理用于描述图片附件的提示词"
+        },
+        "copilotKimi.debugMode": {
+          "type": "string",
+          "default": "minimal",
+          "enum": [
+            "minimal",
+            "metadata",
+            "verbose"
+          ],
+          "description": "调试模式：minimal 不输出请求细节，metadata 输出概要，verbose 将完整请求写入扩展存储目录"
         }
       }
     }
