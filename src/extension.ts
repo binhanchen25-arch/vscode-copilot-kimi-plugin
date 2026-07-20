@@ -39,9 +39,44 @@ interface KimiModelDefinition {
 }
 
 const KIMI_MODELS: KimiModelDefinition[] = [
+	// ===== K3 系列（最新）=====
+	{
+		id: 'kimi-k3',
+		name: 'Kimi K3',
+		family: 'kimi',
+		version: 'k3',
+		maxInputTokens: 131072,
+		maxOutputTokens: 131072,
+	},
+	// ===== K2.x 系列 =====
+	{
+		id: 'kimi-k2.7-code',
+		name: 'Kimi K2.7 Code',
+		family: 'kimi',
+		version: 'k2.7-code',
+		maxInputTokens: 131072,
+		maxOutputTokens: 16384,
+	},
+	{
+		id: 'kimi-k2.7-code-highspeed',
+		name: 'Kimi K2.7 Code (高速)',
+		family: 'kimi',
+		version: 'k2.7-code-highspeed',
+		maxInputTokens: 131072,
+		maxOutputTokens: 16384,
+	},
+	{
+		id: 'kimi-k2.6',
+		name: 'Kimi K2.6',
+		family: 'kimi',
+		version: 'k2.6',
+		maxInputTokens: 131072,
+		maxOutputTokens: 16384,
+	},
+	// ===== 经典 Moonshot v1 系列 =====
 	{
 		id: 'moonshot-v1-8k',
-		name: 'Kimi 8K',
+		name: 'Moonshot v1 8K',
 		family: 'moonshot',
 		version: 'v1',
 		maxInputTokens: 8192,
@@ -49,7 +84,7 @@ const KIMI_MODELS: KimiModelDefinition[] = [
 	},
 	{
 		id: 'moonshot-v1-32k',
-		name: 'Kimi 32K',
+		name: 'Moonshot v1 32K',
 		family: 'moonshot',
 		version: 'v1',
 		maxInputTokens: 32768,
@@ -57,7 +92,7 @@ const KIMI_MODELS: KimiModelDefinition[] = [
 	},
 	{
 		id: 'moonshot-v1-128k',
-		name: 'Kimi 128K',
+		name: 'Moonshot v1 128K',
 		family: 'moonshot',
 		version: 'v1',
 		maxInputTokens: 131072,
@@ -88,24 +123,29 @@ class KimiChatProvider implements vscode.LanguageModelChatProvider {
 	): Promise<vscode.LanguageModelChatInformation[]> {
 		const hasApiKey = await this.hasApiKey();
 
-		return KIMI_MODELS.map((m) => ({
-			id: m.id,
-			name: m.name,
-			family: m.family,
-			version: m.version,
-			maxInputTokens: m.maxInputTokens,
-			maxOutputTokens: m.maxOutputTokens,
-			isUserSelectable: true,
-			isBYOK: true as const,
-			statusIcon: hasApiKey ? undefined : new vscode.ThemeIcon('warning'),
-			detail: hasApiKey
-				? `moonshot · ${m.maxInputTokens / 1024}K 上下文`
-				: '⚠️ 请先设置 Kimi API Key',
-			capabilities: {
-				toolCalling: true,
-				imageInput: false,
-			},
-		}));
+		return KIMI_MODELS.map((m) => {
+			const familyLabel = m.family === 'kimi'
+				? (m.version.startsWith('k3') ? 'K3' : m.version.toUpperCase())
+				: '经典 v1';
+			return {
+				id: m.id,
+				name: m.name,
+				family: m.family,
+				version: m.version,
+				maxInputTokens: m.maxInputTokens,
+				maxOutputTokens: m.maxOutputTokens,
+				isUserSelectable: true,
+				isBYOK: true as const,
+				statusIcon: hasApiKey ? undefined : new vscode.ThemeIcon('warning'),
+				detail: hasApiKey
+					? `${familyLabel} · ${m.maxInputTokens / 1024}K 上下文`
+					: '⚠️ 请先设置 Kimi API Key',
+				capabilities: {
+					toolCalling: true,
+					imageInput: false,
+				},
+			};
+		});
 	}
 
 	/**
@@ -132,13 +172,46 @@ class KimiChatProvider implements vscode.LanguageModelChatProvider {
 
 		const config = vscode.workspace.getConfiguration('copilotKimi');
 		const baseUrl = config.get<string>('baseUrl') || 'https://api.moonshot.cn/v1';
-		const temperature = config.get<number>('temperature') ?? 0.3;
+		// Kimi K2.x/K3 系列模型只接受 temperature=1，默认设为 1
+		const temperature = config.get<number>('temperature') ?? 1;
 
 		// 转换消息格式：Copilot 消息 → Kimi 消息
-		const kimiMessages = messages.map((msg) => ({
-			role: mapRole(msg.role),
-			content: extractMessageContent(msg),
-		}));
+		// 过滤掉空内容的消息（Kimi 不允许空 content）
+		const kimiMessages = messages
+			.map((msg) => {
+				const role = mapRole(msg.role);
+				const content = extractMessageContent(msg);
+				console.log(`[Kimi] Copilot 消息 → role=${role}, roleRaw=${msg.role}, content前50字="${content.substring(0, 50)}"`);
+				return { role, content };
+			})
+			.filter((msg) => {
+				const keep = msg.content.length > 0;
+				if (!keep) {
+					console.log(`[Kimi] ⚠️ 过滤掉空消息: role=${msg.role}`);
+				}
+				return keep;
+			});
+
+		// Kimi 要求第一条消息必须是 user 或 system，不能是 assistant
+		// 如果第一条是 assistant，在前面插入一个占位 system 消息
+		if (kimiMessages.length > 0 && kimiMessages[0].role === 'assistant') {
+			kimiMessages.unshift({
+				role: 'system',
+				content: '你是 Kimi，由 Moonshot AI 开发的智能助手。',
+			});
+		}
+
+		// 兜底：如果过滤后没有任何有效消息，插入一条占位消息
+		if (kimiMessages.length === 0) {
+			kimiMessages.push({
+				role: 'system',
+				content: '你是 Kimi，由 Moonshot AI 开发的智能助手。请用中文回答。',
+			});
+		}
+
+		// 打印最终发送给 Kimi 的消息概要
+		console.log(`[Kimi] 最终发送 ${kimiMessages.length} 条消息:`,
+			kimiMessages.map(m => `[${m.role}] ${m.content.substring(0, 80)}...`));
 
 		// 构建 Kimi API 请求
 		const requestBody: Record<string, unknown> = {
@@ -146,8 +219,16 @@ class KimiChatProvider implements vscode.LanguageModelChatProvider {
 			messages: kimiMessages,
 			temperature,
 			stream: true,
-			stream_options: { include_usage: true },
 		};
+
+		// Kimi K2.x/K3 系列模型强制 temperature=1（API 限制）
+		// K3 额外需要 reasoning_effort 参数
+		if (modelInfo.family === 'kimi') {
+			requestBody.temperature = 1;
+		}
+		if (modelInfo.id === 'kimi-k3') {
+			requestBody.reasoning_effort = 'max';
+		}
 
 		// 如果 Copilot 传了工具定义（如文件读写、终端等），转发给 Kimi
 		if (options.tools && options.tools.length > 0) {
@@ -390,13 +471,38 @@ function extractMessageContent(msg: vscode.LanguageModelChatRequestMessage): str
 	}
 	if (Array.isArray(msg.content)) {
 		return msg.content
-			.filter(
-				(p): p is { kind: 'text'; value: string } => p.kind === 'text',
-			)
-			.map((p) => p.value)
+			.map(extractTextFromPart)
+			.filter((value): value is string => value !== undefined)
 			.join('\n');
 	}
 	return '';
+}
+
+function extractTextFromPart(part: unknown): string | undefined {
+	if (typeof part === 'string') {
+		return part;
+	}
+	if (!part || typeof part !== 'object') {
+		return undefined;
+	}
+
+	const candidate = part as {
+		value?: unknown;
+		content?: unknown;
+	};
+
+	if (typeof candidate.value === 'string') {
+		return candidate.value;
+	}
+
+	if (Array.isArray(candidate.content)) {
+		return candidate.content
+			.map(extractTextFromPart)
+			.filter((value): value is string => value !== undefined)
+			.join('\n');
+	}
+
+	return undefined;
 }
 
 // ==========================================

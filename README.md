@@ -1,1 +1,119 @@
-# vscode-copilot-kimi-plugin
+# Kimi for Copilot Chat
+
+在 **GitHub Copilot Chat** 中直接使用 **Kimi（月之暗面 Moonshot AI）** 作为底层模型。保留 Copilot 全部工具能力（文件读写、终端命令、代码搜索等），底层大脑替换为 Kimi API。
+
+## 🎯 核心特性
+
+-   **原生集成**：Kimi 模型直接出现在 Copilot Chat 的模型选择器中，无需额外命令
+-   **保留全部工具**：Copilot 的 Agent 工具（文件操作、终端、搜索、代码补全等）全部可用
+-   **流式输出**：实时 SSE 流式响应，打字机效果
+-   **多模型支持**：8K / 32K / 128K 上下文三档可选
+-   **BYOK**：自带 API Key，数据直连 Kimi 服务器，不经过中间层
+
+## 📦 安装
+
+### 方式一：VSIX 文件安装
+
+1. 从 [Releases](https://github.com/binhanchen25-arch/vscode-copilot-kimi-plugin) 下载最新 `.vsix` 文件
+2. 打开 VS Code → 扩展面板（`Cmd+Shift+X`）
+3. 点击右上角 `...` → **`从 VSIX 安装...`**
+4. 选择下载的 `.vsix` 文件
+
+### 方式二：源码编译
+
+```bash
+git clone https://github.com/binhanchen25-arch/vscode-copilot-kimi-plugin.git
+cd vscode-copilot-kimi-plugin
+npm install
+npm run compile
+# 按 F5 启动调试
+```
+
+## 🔑 配置 Kimi API Key
+
+### 1. 获取 API Key
+
+前往 [Moonshot AI 开放平台](https://platform.moonshot.cn) 注册并获取 API Key。
+
+### 2. 设置 API Key（任选一种）
+
+| 方式 | 操作 |
+|------|------|
+| **命令面板** | `Cmd+Shift+P` → 搜索 `Kimi: 设置 API Key` |
+| **设置页面** | `Cmd+,` → 搜索 `copilotKimi.apiKey` |
+| **settings.json** | 添加 `"copilotKimi.apiKey": "sk-xxx..."` |
+
+## 🚀 使用方式
+
+### 1. 打开 Copilot Chat
+
+`Cmd+Shift+I`（Mac）/ `Ctrl+Shift+I`（Windows）
+
+### 2. 选择 Kimi 模型
+
+点击 Chat 面板底部的**模型选择器**，在下拉菜单中即可看到：
+
+```
+┌─────────────────────────┐
+│  ○ GPT-4o              │
+│  ○ Claude 3.5 Sonnet   │
+│  ○ Kimi 8K    ← 选这个 │
+│  ○ Kimi 32K            │
+│  ○ Kimi 128K           │
+└─────────────────────────┘
+```
+
+### 3. 开始对话
+
+就像使用 Copilot 一样正常对话，Kimi 会：
+
+-   回答技术问题
+-   阅读你的代码文件
+-   执行终端命令
+-   搜索工作区
+-   帮你写代码、改 bug、重构
+
+> 💡 **提示**：所有 Copilot 的 Agent 工具（`#file`、`@workspace`、`/fix`、`/explain` 等）都能正常使用，它们会被自动转发给 Kimi API。
+
+## ⚙️ 配置选项
+
+| 设置项 | 默认值 | 说明 |
+|--------|--------|------|
+| `copilotKimi.apiKey` | - | Kimi API Key |
+| `copilotKimi.baseUrl` | `https://api.moonshot.cn/v1` | API 地址（支持代理） |
+| `copilotKimi.temperature` | `0.3` | 生成温度，0=严谨 1=创意 |
+
+## 🤖 可用模型
+
+| 模型 | 上下文 | 说明 |
+|------|--------|------|
+| **Kimi (最新)** | 128K | 始终指向最新模型 `kimi-latest` |
+| **Kimi K2 Preview** | 128K | K2 预览版，推理能力更强 |
+| **Kimi K2 Instruct** | 128K | K2 指令版，代码任务优化 |
+| **Kimi 经典 8K** | 8K | 轻量、速度快、成本低 |
+| **Kimi 经典 32K** | 32K | 中等上下文 |
+| **Kimi 经典 128K** | 128K | 长文档、大项目分析 |
+
+## 💰 费用
+
+本插件免费开源。Kimi API 按用量收费，具体参考 [Moonshot 官方定价](https://platform.moonshot.cn/pricing)。
+
+## 🛠️ 开发
+
+```bash
+# 安装依赖
+npm install
+
+# 编译
+npm run compile
+
+# 监听模式（开发时推荐）
+npm run watch
+
+# 打包 .vsix
+npx vsce package
+```
+
+## 📄 许可
+
+MIT License

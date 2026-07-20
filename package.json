@@ -61,10 +61,10 @@
         },
         "copilotKimi.temperature": {
           "type": "number",
-          "default": 0.3,
+          "default": 1,
           "minimum": 0,
           "maximum": 1,
-          "description": "生成温度 (0=确定, 1=创意)"
+          "description": "生成温度 (Kimi K2.x/K3 模型仅支持 1)"
         }
       }
     }
@@ -73,6 +73,7 @@
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
+    "test": "node test/message-conversion.test.js",
     "lint": "eslint src --ext ts",
     "package": "vsce package",
     "publish": "vsce publish"
