@@ -172,8 +172,6 @@ class KimiChatProvider implements vscode.LanguageModelChatProvider {
 
 		const config = vscode.workspace.getConfiguration('copilotKimi');
 		const baseUrl = config.get<string>('baseUrl') || 'https://api.moonshot.cn/v1';
-		// Kimi K2.x/K3 系列模型只接受 temperature=1，默认设为 1
-		const temperature = config.get<number>('temperature') ?? 1;
 
 		// 转换消息格式：Copilot 消息 → Kimi 消息
 		// 过滤掉空内容的消息（Kimi 不允许空 content）
@@ -217,15 +215,11 @@ class KimiChatProvider implements vscode.LanguageModelChatProvider {
 		const requestBody: Record<string, unknown> = {
 			model: modelInfo.id,
 			messages: kimiMessages,
-			temperature,
+			temperature: 1,
 			stream: true,
 		};
 
-		// Kimi K2.x/K3 系列模型强制 temperature=1（API 限制）
 		// K3 额外需要 reasoning_effort 参数
-		if (modelInfo.family === 'kimi') {
-			requestBody.temperature = 1;
-		}
 		if (modelInfo.id === 'kimi-k3') {
 			requestBody.reasoning_effort = 'max';
 		}

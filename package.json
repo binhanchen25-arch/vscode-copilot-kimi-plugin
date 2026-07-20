@@ -62,9 +62,9 @@
         "copilotKimi.temperature": {
           "type": "number",
           "default": 1,
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 1,
-          "description": "生成温度 (Kimi K2.x/K3 模型仅支持 1)"
+          "description": "生成温度固定为 1（当前 Kimi/Moonshot 模型要求）"
         }
       }
     }

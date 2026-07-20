@@ -81,7 +81,7 @@ npm run compile
 |--------|--------|------|
 | `copilotKimi.apiKey` | - | Kimi API Key |
 | `copilotKimi.baseUrl` | `https://api.moonshot.cn/v1` | API 地址（支持代理） |
-| `copilotKimi.temperature` | `0.3` | 生成温度，0=严谨 1=创意 |
+| `copilotKimi.temperature` | `1` | 生成温度固定为 1（当前 Kimi/Moonshot 模型要求） |
 
 ## 🤖 可用模型
 

@@ -4,9 +4,11 @@ const path = require('path');
 const ts = require('typescript');
 const vm = require('vm');
 
+const sourcePath = path.join(__dirname, '..', 'src', 'extension.ts');
+const extensionSource = fs.readFileSync(sourcePath, 'utf8');
+
 function loadExtensionInternals() {
-	const sourcePath = path.join(__dirname, '..', 'src', 'extension.ts');
-	const source = `${fs.readFileSync(sourcePath, 'utf8')}\nexports.__test = { extractMessageContent };\n`;
+	const source = `${extensionSource}\nexports.__test = { extractMessageContent };\n`;
 	const { outputText } = ts.transpileModule(source, {
 		compilerOptions: {
 			module: ts.ModuleKind.CommonJS,
@@ -37,3 +39,6 @@ const text = extractMessageContent({
 });
 
 assert.strictEqual(text, '你是？');
+
+assert.match(extensionSource, /temperature:\s*1/);
+assert.doesNotMatch(extensionSource, /configuredTemperature/);
