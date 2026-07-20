@@ -30,6 +30,7 @@ node_modules/
 
 # IDE
 .vscode-test/
+.DS_Store
 
 # Coverage directory used by tools like istanbul
 coverage
